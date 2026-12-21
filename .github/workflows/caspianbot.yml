@@ -36,6 +36,9 @@ jobs:
       - name: Validate Python files
         run: python -m compileall -q auto.py publisher.py
 
+      - name: Test schedule logic
+        run: python -m unittest discover -s tests -v
+
       - name: Publish due posts
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
