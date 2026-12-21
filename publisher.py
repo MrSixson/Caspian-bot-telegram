@@ -87,7 +87,7 @@ def make_prompt(topic, history):
 
 async def generate_text(topic, state):
     api_key = os.environ["GEMINI_API_KEY"]
-    client = genai.Client(api_key=api_key, enterprise=True)
+    client = genai.Client(api_key=api_key)
     prompt = make_prompt(topic, state.get("history", []))
     last_error = None
     try:
