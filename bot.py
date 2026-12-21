@@ -27,7 +27,7 @@ ANGLES = ["تبلیغ سرور و دعوت به دنبال‌کردن کانال
 PHOTOS.mkdir(exist_ok=True)
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)  # توکن در لاگ نیفتد
-ai = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+ai = genai.Client(api_key=os.environ["GEMINI_API_KEY"], enterprise=True)
 
 
 def load():
