@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from google import genai
 from google.genai import types
 from telegram import Bot
+from telegram.error import TelegramError
 
 BASE = Path(__file__).resolve().parent
 PHOTOS = BASE / "photos"
@@ -120,17 +121,49 @@ async def generate_text(topic, state):
         client.close()
 
 
-async def send_post(bot, text, state):
+async def validate_target(bot):
+    """Resolve the configured channel and verify that this bot can publish there."""
+    raw_target = os.environ["CHANNEL_ID"].strip()
+    try:
+        chat = await bot.get_chat(raw_target)
+        me = await bot.get_me()
+        member = await bot.get_chat_member(chat.id, me.id)
+    except TelegramError as exc:
+        raise RuntimeError(
+            "Telegram cannot resolve CHANNEL_ID or the bot cannot access that chat. "
+            "For a public channel use its exact @username; for a private channel use "
+            "its numeric -100... ID and add this bot as an administrator. "
+            f"Telegram said: {exc}"
+        ) from exc
+
+    if member.status not in {"administrator", "creator"}:
+        raise RuntimeError(
+            "The bot can see the target chat but is not an administrator. "
+            "Promote it to channel administrator and allow posting messages/media."
+        )
+    if member.status == "administrator" and getattr(member, "can_post_messages", True) is False:
+        raise RuntimeError(
+            "The bot is an administrator but does not have the permission to post messages."
+        )
+
+    logging.info(
+        "Telegram target verified: chat_id=%s, title=%s, bot_status=%s.",
+        chat.id, chat.title or chat.username or "unknown", member.status
+    )
+    return chat.id
+
+
+async def send_post(bot, target_chat_id, text, state):
     image = choose_photo(state)
     if image:
         with image.open("rb") as photo:
             await bot.send_photo(
-                chat_id=os.environ["CHANNEL_ID"],
+                chat_id=target_chat_id,
                 photo=photo,
                 caption=text[:1024],
             )
     else:
-        await bot.send_message(chat_id=os.environ["CHANNEL_ID"], text=text[:4096])
+        await bot.send_message(chat_id=target_chat_id, text=text[:4096])
 
 
 def record_success(state, key, text, now):
@@ -190,10 +223,11 @@ async def run():
         return
 
     async with Bot(token=os.environ["BOT_TOKEN"]) as bot:
+        target_chat_id = await validate_target(bot)
         if daily_key:
             topic = "تبلیغ سرور و دعوت به همراهی کامیونیتی؛ متن تازه و غیرتکراری"
             text = await generate_text(topic, state)
-            await send_post(bot, text, state)
+            await send_post(bot, target_chat_id, text, state)
             record_success(state, daily_key, text, now)
             logging.info("Published daily post for slot %s", daily_key)
 
