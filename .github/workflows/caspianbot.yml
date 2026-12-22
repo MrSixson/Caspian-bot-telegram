@@ -49,7 +49,7 @@ jobs:
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+          CHANNEL_ID: "@testbotaminf"
           APPLY_CONTACT: ${{ secrets.APPLY_CONTACT }}
           GEMINI_MODEL: gemini-3.8-flash
           TIMEZONE: Asia/Tehran
