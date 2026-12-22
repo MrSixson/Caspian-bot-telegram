@@ -9,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from google import genai
+from google.genai import types
 from telegram import Bot
 
 BASE = Path(__file__).resolve().parent
@@ -87,24 +88,30 @@ def make_prompt(topic, history):
 
 async def generate_text(topic, state):
     api_key = os.environ["GEMINI_API_KEY"]
-    client = genai.Client(api_key=api_key)
+    # Bound network waits so a stalled Gemini request cannot consume the full Actions job.
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=60_000),
+    )
     prompt = make_prompt(topic, state.get("history", []))
     last_error = None
     try:
         for attempt in range(3):
             try:
+                logging.info("Requesting post text from Gemini model %s (attempt %s/3).", MODEL, attempt + 1)
                 response = await asyncio.to_thread(
-                    client.interactions.create,
+                    client.models.generate_content,
                     model=MODEL,
-                    input=prompt,
-                    store=False,
+                    contents=prompt,
                 )
-                result = (response.output_text or "").strip()
+                result = (response.text or "").strip()
                 if not result:
                     raise RuntimeError("Gemini returned an empty response")
+                logging.info("Gemini generated %s characters.", len(result))
                 return result[:1024]
             except Exception as exc:
                 last_error = exc
+                logging.exception("Gemini request failed on attempt %s/3.", attempt + 1)
                 if attempt == 2:
                     raise
                 await asyncio.sleep(5 * (2 ** attempt) + random.random())
