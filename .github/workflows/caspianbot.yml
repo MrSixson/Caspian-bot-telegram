@@ -6,6 +6,12 @@ on:
     - cron: "30 13 * * *"  # 17:00 Asia/Tehran
     - cron: "30 15 * * 5"  # Friday 19:00 Asia/Tehran
   workflow_dispatch:
+    inputs:
+      force_publish:
+        description: "Publish exactly one test post now (bypass schedule)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -47,6 +53,7 @@ jobs:
           APPLY_CONTACT: ${{ secrets.APPLY_CONTACT }}
           GEMINI_MODEL: gemini-3.8-flash
           TIMEZONE: Asia/Tehran
+          FORCE_PUBLISH: ${{ inputs.force_publish || false }}
         run: python auto.py
 
       - name: Persist posting state
