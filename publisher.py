@@ -168,8 +168,16 @@ async def run():
 
     now = datetime.now(TZ)
     state = load_state()
-    daily_key = due_daily_slot(now, state)
-    recruit_key = recruitment_due(now, state)
+    force_publish = os.getenv("FORCE_PUBLISH", "").strip().lower() in {"1", "true", "yes", "on"}
+    if force_publish:
+        # A manual test run deliberately bypasses the schedule and publishes one daily-style post.
+        daily_key = f"manual-{now.isoformat(timespec='minutes')}"
+        recruit_key = None
+        logging.info("Manual test publishing is enabled; one post will be sent.")
+    else:
+        daily_key = due_daily_slot(now, state)
+        recruit_key = recruitment_due(now, state)
+
     if not daily_key and not recruit_key:
         logging.info("No scheduled post is due at %s. Nothing to publish.", now.isoformat())
         return
